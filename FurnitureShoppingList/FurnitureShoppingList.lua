@@ -19,11 +19,14 @@ local SL_WINDOW = nil
 local SL_RECIPIENTS = nil
 local SL_ITEMS = nil
 local SAVED = nil -- saved vars: SAVED.items[itemId] = quantity
+local customPrices
+local refreshPriceManager
 local subtractOwned = false
 
 local RECIPIENTS_SORT_KEYS = {
   ["name"] = {},
   ["need"] = { tiebreaker = "name", isNumeric = true },
+  ["sum"] = { tiebreaker = "name", isNumeric = true },
   ["price"] = { tiebreaker = "name", isNumeric = true },
 }
 
@@ -150,20 +153,18 @@ local function promptQuantity(data)
   )
 end
 
---TODO: use LibPrice?
-local function getMM(itemLink)
-  if not MasterMerchant then
-    return 0
-  end
+local function lookupPrice(link)
+  local price = LibPrice and LibPrice.ItemLinkToPriceGold(link)
+  return type(price) == "number" and price > 0 and price or nil
+end
 
-  local theIID = string.match(itemLink, "|H.-:item:(.-):")
-  local itemIndex = MasterMerchant.makeIndexFromLink(itemLink)
-  local tipStats = MasterMerchant:toolTipStats(tonumber(theIID), itemIndex, true, true)
-  if tipStats.avgPrice then
-    return tipStats.avgPrice
-  else
-    return 0
-  end
+local function promptPrice(id, link)
+  ZO_Dialogs_ShowDialog("FSL_UNIT_PRICE", { id = id }, { mainTextParams = { link } })
+end
+
+function FurnitureShoppingList_ShowHint(control, text)
+  InitializeTooltip(InformationTooltip, control, BOTTOM, 0, 0)
+  SetTooltipText(InformationTooltip, text)
 end
 
 function FurnitureShoppingListWindow:New(control)
@@ -187,7 +188,7 @@ function FurnitureShoppingListRecipients:New(control)
 
   manager.control = control
 
-  manager.mm = GetControl(control, "MM")
+  manager.total = GetControl(control, "Total")
   manager.status = GetControl(control, "Status")
 
   control.container = manager
@@ -206,13 +207,27 @@ function FurnitureShoppingListRecipients:SetupRow(control, data)
 
   GetControl(control, "Name"):SetText(data.link)
   GetControl(control, "Need"):SetText(data.need)
-  GetControl(control, "Price"):SetText(data.price)
+  local function setupAmount(field, value)
+    local label = GetControl(control, field)
+    local amount = data.price > 0 and tostring(value) or "-"
+    label:SetText(data.custom and ("|cE8B960" .. amount .. "|r") or amount)
+    label:SetHandler("OnMouseEnter", function()
+      FurnitureShoppingList_ShowHint(label, zo_strformat(GetString(SI_FSL_QUOTE), data.quote or "-"))
+    end)
+  end
+  setupAmount("Price", data.price)
+  setupAmount("Sum", data.sum)
+  GetControl(control, "Price"):SetHandler("OnMouseUp", function(_, button, inside)
+    if inside and button == MOUSE_BUTTON_INDEX_LEFT then
+      promptPrice(data.id, data.link)
+    end
+  end)
 end
 
 function FurnitureShoppingListRecipients:BuildMasterList()
   ZO_ClearNumericallyIndexedTable(self.masterList)
 
-  local mm_total = 0
+  local grandTotal, unpriced = 0, 0
 
   local LFC = getLibrary()
   local status = nil
@@ -222,7 +237,7 @@ function FurnitureShoppingListRecipients:BuildMasterList()
     status = GetString(FSL_DB_NOT_READY)
     LFC.OnReady(refresh)
   elseif SAVED then
-    for _, total in pairs(materialTotals(LFC, SAVED.items)) do
+    for id, total in pairs(materialTotals(LFC, SAVED.items)) do
       local need = total.need
       if subtractOwned then
         local a, b, c = GetItemLinkStacks(total.link)
@@ -230,14 +245,23 @@ function FurnitureShoppingListRecipients:BuildMasterList()
       end
 
       if need > 0 then
-        local cost = getMM(total.link) or 0
-        local this_row = zo_floor(cost * need)
-        mm_total = mm_total + this_row
+        local quote = lookupPrice(total.link)
+        local custom = customPrices[id]
+        local price = custom or quote or 0
+        local sum = zo_floor(price * need)
+        grandTotal = grandTotal + sum
+        if price == 0 then
+          unpriced = unpriced + 1
+        end
         table.insert(self.masterList, {
+          id = id,
+          quote = quote,
+          custom = custom,
+          sum = sum,
           name = zo_strformat("<<t:1>>", GetItemLinkName(total.link)),
           link = total.link,
           need = need,
-          price = this_row,
+          price = price,
         })
       end
     end
@@ -245,7 +269,7 @@ function FurnitureShoppingListRecipients:BuildMasterList()
   self.status:SetText(status or "")
   self.status:SetHidden(status == nil)
 
-  self.mm:SetText((nil ~= MasterMerchant and "MM: " .. mm_total .. "g") or "")
+  self.total:SetText(zo_strformat(GetString(SI_FSL_TOTAL), grandTotal, unpriced))
 end
 
 function FurnitureShoppingListRecipients:FilterScrollList()
@@ -597,6 +621,45 @@ function FurnitureShoppingList_OutputSend_OnClicked(control)
   end
 end
 
+local function initializePriceList(list)
+  ZO_ScrollList_AddDataType(list, 1, "FurnitureShoppingListPriceRow", 30, function(row, data)
+    row:SetText(data.name .. "   " .. customPrices[data.id])
+    row:SetHandler("OnClicked", function()
+      promptPrice(data.id, data.link)
+    end)
+  end)
+end
+
+function refreshPriceManager()
+  if FurnitureShoppingListPrices:IsHidden() then
+    return
+  end
+  local list = FurnitureShoppingListPricesList
+  local rows = ZO_ScrollList_GetDataList(list)
+  ZO_ClearNumericallyIndexedTable(rows)
+  for id in pairs(customPrices) do
+    local link = itemLinkFromId(id)
+    local name = zo_strformat("<<t:1>>", GetItemLinkName(link))
+    table.insert(rows, ZO_ScrollList_CreateDataEntry(1, { id = id, link = link, name = name }))
+  end
+  table.sort(rows, function(a, b)
+    return a.data.name < b.data.name
+  end)
+  ZO_ScrollList_Commit(list)
+  FurnitureShoppingListPricesReset:SetEnabled(#rows > 0)
+end
+
+function FurnitureShoppingList_OpenPrices()
+  FurnitureShoppingListPrices:SetHidden(false)
+  refreshPriceManager()
+end
+
+function FurnitureShoppingList_ResetPrices()
+  ZO_ClearTable(customPrices)
+  refreshPriceManager()
+  refresh()
+end
+
 function FurnitureShoppingList_OpenImport_OnClicked(control)
   FurnitureShoppingListImportStatus:SetText("")
   FurnitureShoppingListImport:SetHidden(false)
@@ -671,7 +734,16 @@ local function OnAddonLoaded(eventCode, addonName)
   SLASH_COMMANDS["/sl"] = FurnitureShoppingListWindow_Toggle
   SLASH_COMMANDS["/fsl"] = FurnitureShoppingListWindow_Toggle
 
-  SAVED = ZO_SavedVars:NewAccountWide("FurnitureShoppingListSV", 1, nil, { items = {}, print = { links = true } })
+  SAVED = ZO_SavedVars:NewAccountWide(
+    "FurnitureShoppingListSV",
+    1,
+    nil,
+    { items = {}, prices = {}, print = { links = true } }
+  )
+  local world = GetWorldName()
+  SAVED.prices[world] = SAVED.prices[world] or {}
+  customPrices = SAVED.prices[world]
+  initializePriceList(FurnitureShoppingListPricesList)
   SL_ITEMS:RefreshData()
 
   local window = SL_WINDOW.control
@@ -733,6 +805,41 @@ local function OnAddonLoaded(eventCode, addonName)
     buttons = {
       { control = dialog:GetNamedChild("Accept"), text = SI_DIALOG_ACCEPT, callback = confirmQuantity },
       { control = dialog:GetNamedChild("Cancel"), text = SI_DIALOG_CANCEL },
+    },
+  })
+
+  local priceDialog = FurnitureShoppingListPriceDialog
+  local priceEdit = priceDialog:GetNamedChild("InputEdit")
+  priceEdit:SetHandler("OnEnter", function()
+    ZO_Dialogs_ButtonKeybindPressed("DIALOG_PRIMARY")
+  end)
+  priceEdit:SetHandler("OnEscape", function()
+    ZO_Dialogs_ButtonKeybindPressed("DIALOG_NEGATIVE")
+  end)
+  ZO_Dialogs_RegisterCustomDialog("FSL_UNIT_PRICE", {
+    customControl = priceDialog,
+    title = { text = SI_FSL_UNIT_PRICE },
+    mainText = { text = SI_FSL_EDIT_PRICE },
+    setup = function(_, data)
+      priceEdit:SetText(tostring(customPrices[data.id] or ""))
+      priceEdit:TakeFocus()
+      priceEdit:SelectAll()
+    end,
+    finishedCallback = function()
+      priceEdit:LoseFocus()
+    end,
+    buttons = {
+      {
+        control = priceDialog:GetNamedChild("Accept"),
+        text = SI_DIALOG_ACCEPT,
+        callback = function()
+          local price = tonumber(priceEdit:GetText()) or 0
+          customPrices[priceDialog.data.id] = price > 0 and price or nil
+          refreshPriceManager()
+          refresh()
+        end,
+      },
+      { control = priceDialog:GetNamedChild("Cancel"), text = SI_DIALOG_CANCEL },
     },
   })
 

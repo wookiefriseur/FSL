@@ -26,15 +26,19 @@
 				
                 <Label name="$(parent)Name" inherits="FurnitureShoppingListLabelField" linkEnabled="true">
                     <Anchor point="LEFT" />
-					<Anchor point="RIGHT" offsetX="-160"/>
+					<Anchor point="RIGHT" offsetX="-240"/>
 				</Label>
 				
 				<Label name="$(parent)Need" inherits="FurnitureShoppingListLabelField" horizontalAlignment="CENTER">
-					<Anchor point="RIGHT" offsetX="-80"/>
+					<Anchor point="RIGHT" offsetX="-160"/>
 					<Dimensions x="80"/>
 				</Label>
 
                 <Label name="$(parent)Price" inherits="FurnitureShoppingListLabelField">
+                    <Anchor point="RIGHT" offsetX="-80" />
+                    <Dimensions x="80" />
+                </Label>
+                <Label name="$(parent)Sum" inherits="FurnitureShoppingListLabelField">
                     <Anchor point="RIGHT" />
                     <Dimensions x="80" />
                 </Label>
@@ -139,11 +143,18 @@
                             </Control>
 
                             <Button name="$(parent)ImportButton" inherits="ZO_DefaultButton" text="SI_SHOPPINGLIST_IMPORT">
-                                <Anchor point="BOTTOM" relativePoint="BOTTOM" offsetY="-12"/>
-                                <Dimensions x="200" y="27"/>
+                                <Anchor point="BOTTOM" relativePoint="BOTTOM" offsetX="-88" offsetY="-12"/>
+                                <Dimensions x="175" y="27"/>
                                 <OnClicked>
                                     FurnitureShoppingList_OpenImport_OnClicked(self)
                                 </OnClicked>
+                            </Button>
+                            <Button name="$(parent)Prices" inherits="ZO_DefaultButton" text="SI_FSL_MANAGE">
+                                <Anchor point="LEFT" relativeTo="$(parent)ImportButton" relativePoint="RIGHT"/>
+                                <Dimensions x="175" y="27"/>
+                                <OnClicked>FurnitureShoppingList_OpenPrices()</OnClicked>
+                                <OnMouseEnter>FurnitureShoppingList_ShowHint(self, GetString(SI_FSL_MANAGE_HINT))</OnMouseEnter>
+                                <OnMouseExit>ClearTooltip(InformationTooltip)</OnMouseExit>
                             </Button>
                         </Controls>
                     </Control>
@@ -166,7 +177,7 @@
                                             ZO_SortHeader_Initialize(self, GetString(SI_FSL_HEADER_MATERIAL), "name", ZO_SORT_ORDER_UP, TEXT_ALIGN_LEFT, "ZoFontGameLargeBold")
                                         </OnInitialized>
                                         <Anchor point="TOPLEFT" offsetX="15"/>
-                                        <Anchor point="TOPRIGHT" offsetX="-176"/>
+                                        <Anchor point="TOPRIGHT" offsetX="-256"/>
                                         <Dimensions y="28"/>
                                     </Control>
                                     
@@ -174,14 +185,25 @@
                                         <OnInitialized>
                                             ZO_SortHeader_Initialize(self, GetString(SI_FSL_HEADER_NEED), "need", ZO_SORT_ORDER_UP, TEXT_ALIGN_CENTER, "ZoFontGameLargeBold")
                                         </OnInitialized>
-                                        <Anchor point="TOPRIGHT" offsetX="-96"/>
+                                        <Anchor point="TOPRIGHT" offsetX="-176"/>
                                         <Dimensions x="80" y="28"/>
                                     </Control>
 
                                     <Control name="$(parent)Price" inherits="ZO_SortHeader">
                                         <OnInitialized>
-                                            ZO_SortHeader_Initialize(self, GetString(SI_FSL_HEADER_PRICE), "price", ZO_SORT_ORDER_UP, TEXT_ALIGN_LEFT, "ZoFontGameLargeBold")
+                                            ZO_SortHeader_Initialize(self, GetString(SI_FSL_HEADER_PRICE) .. " |t16:16:EsoUI/Art/currency/currency_gold.dds|t", "price", ZO_SORT_ORDER_UP, TEXT_ALIGN_LEFT, "ZoFontGameLargeBold")
                                         </OnInitialized>
+                                        <OnMouseEnter>FurnitureShoppingList_ShowHint(self, GetString(SI_FSL_SUM_HINT))</OnMouseEnter>
+                                        <OnMouseExit>ClearTooltip(InformationTooltip)</OnMouseExit>
+                                        <Anchor point="TOPRIGHT" offsetX="-96" />
+                                        <Dimensions x="80" y="28" />
+                                    </Control>
+                                    <Control name="$(parent)Sum" inherits="ZO_SortHeader">
+                                        <OnInitialized>
+                                            ZO_SortHeader_Initialize(self, GetString(SI_FSL_HEADER_SUM) .. " |t16:16:EsoUI/Art/currency/currency_gold.dds|t", "sum", ZO_SORT_ORDER_UP, TEXT_ALIGN_LEFT, "ZoFontGameLargeBold")
+                                        </OnInitialized>
+                                        <OnMouseEnter>FurnitureShoppingList_ShowHint(self, GetString(SI_FSL_SUM_HINT))</OnMouseEnter>
+                                        <OnMouseExit>ClearTooltip(InformationTooltip)</OnMouseExit>
                                         <Anchor point="TOPRIGHT" offsetX="-16" />
                                         <Dimensions x="80" y="28" />
                                     </Control>
@@ -191,7 +213,7 @@
                             
                             <Control name="$(parent)List" inherits="ZO_ScrollList">
                                 <Anchor point="TOPLEFT" relativeTo="$(parent)Headers" relativePoint="BOTTOMLEFT" offsetX="8"/>
-                                <Anchor point="BOTTOMRIGHT" offsetX="-12" offsetY="-47"/>
+                                <Anchor point="BOTTOMRIGHT" offsetX="-12" offsetY="-78"/>
                             </Control>
 
                             <Label name="$(parent)Status" font="ZoFontGame" horizontalAlignment="CENTER" hidden="true">
@@ -223,9 +245,13 @@
                                 </OnClicked>
                             </Button>
 
-                            <Label name="$(parent)MM" font="ZoFontGame">
-                                <Anchor point="BOTTOM" relativePoint="BOTTOM" offsetX="-190" offsetY="-12" />
-                                <Dimensions x="100" y="27" />
+                            <Texture name="$(parent)TotalRule" textureFile="EsoUI/Art/Miscellaneous/centerscreen_topDivider.dds">
+                                <Anchor point="BOTTOMLEFT" offsetY="-72"/>
+                                <Anchor point="BOTTOMRIGHT" offsetY="-72"/>
+                                <Dimensions y="4"/>
+                            </Texture>
+                            <Label name="$(parent)Total" font="ZoFontGame">
+                                <Anchor point="BOTTOMRIGHT" offsetX="-20" offsetY="-46"/>
                             </Label>
 
                         </Controls>
@@ -349,6 +375,46 @@
 				</Button>
 			</Controls>
 		</TopLevelControl>
+
+        <Button name="FurnitureShoppingListPriceRow" inherits="ZO_DefaultButton" virtual="true"/>
+        <TopLevelControl name="FurnitureShoppingListPrices" movable="true" mouseEnabled="true" hidden="true" tier="MEDIUM">
+            <Anchor point="CENTER" relativeTo="GuiRoot"/>
+            <Dimensions x="470" y="350"/>
+            <Controls>
+                <Backdrop name="$(parent)BG" inherits="ZO_DefaultBackdrop"><AnchorFill/></Backdrop>
+                <Label name="$(parent)Title" font="ZoFontWinH2" text="SI_FSL_MANAGE">
+                    <Anchor point="TOPLEFT" offsetX="12" offsetY="10"/>
+                </Label>
+                <Button name="$(parent)Close" inherits="ZO_CloseButton">
+                    <Anchor point="TOPRIGHT" offsetX="-8" offsetY="8"/>
+                    <OnClicked>FurnitureShoppingListPrices:SetHidden(true)</OnClicked>
+                </Button>
+                <Control name="$(parent)List" inherits="ZO_ScrollList">
+                    <Anchor point="TOPLEFT" offsetX="12" offsetY="50"/>
+                    <Anchor point="BOTTOMRIGHT" offsetX="-12" offsetY="-50"/>
+                </Control>
+                <Button name="$(parent)Reset" inherits="ZO_DefaultButton" text="SI_FSL_RESET">
+                    <Anchor point="BOTTOMRIGHT" offsetX="-12" offsetY="-12"/>
+                    <Dimensions x="150" y="27"/>
+                    <OnClicked>FurnitureShoppingList_ResetPrices()</OnClicked>
+                </Button>
+            </Controls>
+        </TopLevelControl>
+
+        <TopLevelControl name="FurnitureShoppingListPriceDialog" inherits="ZO_CustomDialogBase" hidden="true">
+            <Controls>
+                <Label name="$(parent)Text" inherits="ZO_DialogContentAnchors" font="ZoFontGameMedium" horizontalAlignment="CENTER"/>
+                <Backdrop name="$(parent)Input" inherits="ZO_SingleLineEditBackdrop_Keyboard">
+                    <Anchor point="TOP" relativeTo="$(parent)Text" relativePoint="BOTTOM" offsetY="15"/>
+                    <Dimensions x="160" y="30"/>
+                    <Controls>
+                        <EditBox name="$(parent)Edit" inherits="ZO_DefaultEditForBackdrop" textType="NUMERIC_UNSIGNED_INT" maxInputCharacters="9"/>
+                    </Controls>
+                </Backdrop>
+                <Control name="$(parent)Cancel" inherits="ZO_CustomDialogButton"/>
+                <Control name="$(parent)Accept" inherits="ZO_CustomDialogButton"/>
+            </Controls>
+        </TopLevelControl>
 
 		<!-- quantity prompt (like "Buy Multiple") -->
 		<TopLevelControl name="FurnitureShoppingListQuantityDialog" inherits="ZO_CustomDialogBase" hidden="true">

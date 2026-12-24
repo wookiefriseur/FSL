@@ -1,10 +1,11 @@
 ## Title: FurnitureShoppingList
-## Description: It makes a shopping list.
+## Description: It puts the item in the basket.
 ## Version: 2.0.0
 ## AddOnVersion: 2000000
 ## Author: @noobanidus
 ## APIVersion: 101051 101052
 ## DependsOn: LibCustomMenu>=730 LibFurnitureCatalogue>=1004000
+## OptionalDependsOn: LibPrice
 ## SavedVariables: FurnitureShoppingListSV
 
 locale\en.lua
