@@ -1,13 +1,13 @@
 -- Translated strings only: a string missing here shows in English (copy it from en.lua to translate it)
 local strings = {
   SI_SHOPPINGLIST_CLEAR = "Vaciar",
-  SI_SHOPPINGLIST_OWN = "Restar lo que tienes",
+  SI_SHOPPINGLIST_OWN = "Restar stock",
   SI_SHOPPINGLIST_PRINT = "Imprimir",
-  SI_SHOPPINGLIST_FULL = "Mostrar total necesario",
+  SI_SHOPPINGLIST_FULL = "Ver total",
   SI_SHOPPINGLIST_IMPORT = "Importar lista",
   SI_FSL_WINDOW_TITLE = "Lista de la compra",
   SI_FSL_HEADER_ITEM = "OBJETO",
-  SI_FSL_HEADER_QUANTITY = "CANT.",
+  SI_FSL_HEADER_QUANTITY = "UDS",
   SI_FSL_HEADER_MATERIAL = "MATERIAL",
   SI_FSL_HEADER_NEED = "FALTA",
   SI_FSL_HEADER_PRICE = "PRECIO",
